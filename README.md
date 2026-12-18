@@ -3,10 +3,13 @@
 TypeScript client for the [BlockVectra Data API](https://docs.blockvectra.com/en/api/data/?ref=gh-data-api-js).
 
 - **Documentation**: [https://docs.blockvectra.com/en/api/data/](https://docs.blockvectra.com/en/api/data/?ref=gh-data-api-js)
+- **Address History & Transfers Guide**: [https://docs.blockvectra.com/en/guides/address-history/](https://docs.blockvectra.com/en/guides/address-history/?ref=gh-data-api-js)
 - **Get an API Key**: [https://blockvectra.com/en/get-api-key/](https://blockvectra.com/en/get-api-key/?ref=gh-data-api-js)
 - **Status**: Version 0.x. Interfaces may evolve as new endpoints and features are added.
 
-One client works for every supported chain via the `{chain}` path parameter, giving read-only REST/JSON access to indexed chain data (blocks, transactions, addresses, tokens, NFTs, DEX activity, tokenized stocks, dataset freshness).
+One client works for every supported chain via the `{chain}` path parameter (`bsc_mainnet`, `base_mainnet`, `eth_mainnet`, `robinhood_mainnet`, and more), giving zero-indexer read-only REST/JSON access to indexed chain data (blocks, transactions, address transfer history, tokens, NFTs, DEX activity, tokenized stocks, dataset freshness).
+
+> **Address transfers note**: `GET /{chain}/addresses/{address}/transfers` requires `standard` (`erc20` or `erc721`). Pass `clamp=true` to clamp out-of-range windows automatically and handle HTTP `422` (`no_coverage`) when a requested range predates a dataset's indexed floor. See the [Address History Guide](https://docs.blockvectra.com/en/guides/address-history/?ref=gh-data-api-js).
 
 - Request paths, parameters and response bodies are typed from the Data API's OpenAPI document.
 - Runtime is [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/) (~6 kB): one `fetch` per call, no retries, no caching, no hidden pagination.
