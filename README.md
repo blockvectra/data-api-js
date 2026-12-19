@@ -22,7 +22,7 @@ Use the prebuilt v0.1.5 package below for the examples in this README, including
 ### Install the prebuilt package
 
 ```bash
-npm install https://github.com/blockvectra/data-api-js/releases/download/v0.1.5/blockvectra-data-api-0.1.5.tgz
+pnpm add https://github.com/blockvectra/data-api-js/releases/download/v0.1.5/blockvectra-data-api-0.1.5.tgz
 ```
 
 The tarball includes compiled code and TypeScript declarations, so installation does not generate the schema or compile from source. The [release](https://github.com/blockvectra/data-api-js/releases/tag/v0.1.5) also provides a `SHA256SUMS` file for verification.
@@ -32,7 +32,7 @@ The tarball includes compiled code and TypeScript declarations, so installation 
 Version 0.1.4 is also available from npm:
 
 ```bash
-npm install @blockvectra/data-api@0.1.4
+pnpm add @blockvectra/data-api@0.1.4
 ```
 
 It includes the compiled client, TypeScript declarations and the daily-price example. It does not include `examples/address-transfers-page.mjs`; use the prebuilt v0.1.5 package above for that checkpointed transfer example.
@@ -40,15 +40,7 @@ It includes the compiled client, TypeScript declarations and the daily-price exa
 ### Install from GitHub
 
 ```bash
-npm install github:blockvectra/data-api-js
-```
-
-Or with `pnpm` / `yarn`:
-
-```bash
 pnpm add github:blockvectra/data-api-js
-# or
-yarn add github:blockvectra/data-api-js
 ```
 
 The Git install runs the package's `prepare` script, which generates the TypeScript types from the Data API's public OpenAPI document and then builds `dist/`. The install therefore needs network access to `https://docs.blockvectra.com/openapi/data.yaml`.
@@ -56,24 +48,24 @@ The Git install runs the package's `prepare` script, which generates the TypeScr
 If you have the OpenAPI document saved locally — useful for an offline build or to build against a frozen schema — point `BLOCKVECTRA_OPENAPI_FILE` at its absolute path:
 
 ```bash
-BLOCKVECTRA_OPENAPI_FILE=/path/to/data.yaml npm install github:blockvectra/data-api-js
+BLOCKVECTRA_OPENAPI_FILE=/path/to/data.yaml pnpm add github:blockvectra/data-api-js
 ```
 
-This only changes where the schema is read from; npm still downloads dependencies according to your npm configuration.
+该设置只改变 OpenAPI 文档的读取位置，pnpm 会按本地配置下载依赖。
 
 ### Install from Local Source
 
 ```bash
 git clone https://github.com/blockvectra/data-api-js.git
 cd data-api-js
-npm install
-npm run build
+pnpm install
+pnpm run build
 ```
 
 Then in your project:
 
 ```bash
-npm install /path/to/data-api-js
+pnpm add /path/to/data-api-js
 ```
 
 ## Quick Start
@@ -414,7 +406,7 @@ SHA256=REPLACE_WITH_THE_ARCHIVE_SHA256
 SOURCE=REPLACE_WITH_THE_RELEASE_COMMIT
 TREE=REPLACE_WITH_THE_RELEASE_TREE
 
-npm run verify:publication -- \
+pnpm run verify:publication \
   --package @blockvectra/data-api \
   --version 0.1.5 \
   --archive "$ARCHIVE" \
@@ -424,17 +416,17 @@ npm run verify:publication -- \
   --out .evidence/receipt.json
 ```
 
-While npm returns a 404 or does not list the target version yet, the check stays in `PROCESSING_PENDING` and polls public npm metadata every 30 seconds for up to 10 minutes. If the version never appears, it writes a `PROCESSING_PENDING` receipt and exits non-zero. Once the version is visible, it verifies the public metadata and tarball against the frozen archive, then performs one ordinary public `npm install` in a temporary consumer under `.tmp` to verify the installed files and ESM exports. It never publishes, never changes the version, and never calls the Data API.
+While npm returns a 404 or does not list the target version yet, the check stays in `PROCESSING_PENDING` and polls public npm metadata every 30 seconds for up to 10 minutes. If the version never appears, it writes a `PROCESSING_PENDING` receipt and exits non-zero. Once the version is visible, it verifies the public metadata and tarball against the frozen archive, then performs one ordinary public `pnpm add` in a temporary consumer under `.tmp` to verify the installed files and ESM exports. It never publishes, never changes the version, and never calls the Data API.
 
 Add `--expect-latest` when the release should carry npm's `latest` tag. In that mode the check verifies `dist-tags.latest` and installs the bare `@blockvectra/data-api` name, matching the normal user path; without the flag it installs the exact `@blockvectra/data-api@<version>`.
 
 ## Development
 
 ```bash
-npm install
-npm run build     # generates schema from public OpenAPI spec and compiles
-npm run typecheck # verifies TypeScript types
-npm test          # runs unit tests
+pnpm install
+pnpm run build     # generates schema from public OpenAPI spec and compiles
+pnpm run typecheck # verifies TypeScript types
+pnpm test          # runs unit tests
 ```
 
 Unit tests use a mocked `fetch`. A live smoke test (`GET /{chain}/status/freshness`) runs when `BLOCKVECTRA_API_KEY` is set in the environment and is skipped otherwise.
