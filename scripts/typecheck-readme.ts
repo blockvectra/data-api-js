@@ -1,12 +1,8 @@
-/**
- * Type-checks every ```ts snippet in README.md without writing temporary files
- * or executing the examples. Pass a local Markdown file as argv[2] to check an
- * older README against the current public types.
- */
+/** 只检查 Markdown 中的 TypeScript 示例，不执行示例。 */
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 
 interface Snippet {
   /** 1-based line of the opening fence. */
@@ -35,10 +31,6 @@ function hasDeclaration(code: string, name: string): boolean {
   return new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(code);
 }
 
-/**
- * Adds only the context an example explicitly relies on. Virtual source files
- * live at the repository root so NodeNext sees the package's `"type": "module"`.
- */
 function addExampleContext(snippet: Snippet): string {
   const context: string[] = [];
 
@@ -56,6 +48,10 @@ function addExampleContext(snippet: Snippet): string {
     context.push("declare const process: { env: Record<string, string | undefined> };");
   }
 
+  if (/\bDeno\.env\.get\b/.test(snippet.code) && !hasDeclaration(snippet.code, "Deno")) {
+    context.push("declare const Deno: { env: { get(key: string): string | undefined } };");
+  }
+
   const prefix = context.length > 0 ? `${context.join("\n")}\n` : "";
   return `${prefix}${snippet.code}\nexport {};\n`;
 }
@@ -70,74 +66,37 @@ function main(): void {
     return;
   }
 
-  const options: ts.CompilerOptions = {
-    noEmit: true,
-    strict: true,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    target: ts.ScriptTarget.ES2022,
-    lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
-    skipLibCheck: true,
-    esModuleInterop: true,
-    isolatedModules: true,
-    types: [],
-    baseUrl: repoRoot,
-    paths: {
-      "@blockvectra/data-api": ["src/index.ts"],
-    },
-  };
-
-  const virtualFiles = snippets.map((_, index) =>
-    path.join(repoRoot, `__readme_snippet_${index + 1}.ts`),
-  );
-  const virtualSources = new Map(
-    virtualFiles.map((fileName, index) => [
-      path.resolve(fileName),
-      addExampleContext(snippets[index]),
-    ]),
-  );
-
-  const host = ts.createCompilerHost(options, true);
-  const defaultGetSourceFile = host.getSourceFile.bind(host);
-  const defaultFileExists = host.fileExists.bind(host);
-  const defaultReadFile = host.readFile.bind(host);
-
-  host.getSourceFile = (fileName, languageVersionOrOptions, onError, shouldCreateNewSourceFile) => {
-    const source = virtualSources.get(path.resolve(fileName));
-    if (source !== undefined) {
-      return ts.createSourceFile(fileName, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-    }
-    return defaultGetSourceFile(
-      fileName,
-      languageVersionOrOptions,
-      onError,
-      shouldCreateNewSourceFile,
-    );
-  };
-  host.fileExists = (fileName) =>
-    virtualSources.has(path.resolve(fileName)) || defaultFileExists(fileName);
-  host.readFile = (fileName) => virtualSources.get(path.resolve(fileName)) ?? defaultReadFile(fileName);
-
-  const program = ts.createProgram({ rootNames: virtualFiles, options, host });
-  const diagnostics = ts.getPreEmitDiagnostics(program);
-
-  if (diagnostics.length > 0) {
-    const formatted = ts.formatDiagnostics(diagnostics, {
-      getCanonicalFileName: (fileName) => fileName,
-      getCurrentDirectory: () => repoRoot,
-      getNewLine: () => "\n",
+  // 在包内创建独立项目，沿用 NodeNext 的 ESM 语义。
+  const dir = fs.mkdtempSync(path.join(repoRoot, ".readme-"));
+  try {
+    const files = snippets.map((snippet) => {
+      const name = `snippet-line-${snippet.line}.ts`;
+      fs.writeFileSync(path.join(dir, name), addExampleContext(snippet));
+      return name;
     });
-    console.error(formatted.trimEnd());
-    console.error(
-      `README typecheck failed: ${diagnostics.length} diagnostic(s) across ${snippets.length} snippet(s) from ${readmePath}.`,
-    );
-    process.exitCode = 1;
-    return;
+    const compilerOptions = {
+      noEmit: true,
+      strict: true,
+      module: "NodeNext",
+      target: "ES2022",
+      lib: ["ES2022", "DOM", "DOM.Iterable"],
+      skipLibCheck: true,
+      isolatedModules: true,
+      types: [],
+      paths: { "@blockvectra/data-api": ["../src/index.ts"] },
+    };
+    const config = path.join(dir, "tsconfig.json");
+    fs.writeFileSync(config, JSON.stringify({ compilerOptions, files }));
+    const result = spawnSync("tsc", ["-p", config], { cwd: repoRoot, stdio: "inherit" });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      process.exitCode = result.status ?? 1;
+      return;
+    }
+    console.log(`${readmePath} 中的 ${files.length} 个 TypeScript 示例全部通过类型检查。`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
-
-  console.log(
-    `README typecheck passed: checked ${snippets.length} TypeScript snippet(s) from ${readmePath}.`,
-  );
 }
 
 main();

@@ -2,10 +2,10 @@
 /**
  * Post-publication acceptance check for the public @blockvectra/data-api package.
  *
- * This is deliberately not a publisher: it never runs npm publish, never changes
+ * This is deliberately not a publisher: it never runs pnpm publish, never changes
  * the version, never retries an install, and never calls the business API. It
  * hashes the frozen release archive, polls public npm metadata, downloads the
- * published tarball once, and performs one isolated public npm install.
+ * published tarball once, and performs one isolated public pnpm add.
  */
 
 import { execFile } from "node:child_process";
@@ -537,10 +537,8 @@ async function downloadTarball({ options, deps, receipt, target }) {
 export function buildInstallArgs({ packageName, version, expectLatest }) {
   const packageSpec = expectLatest ? packageName : `${packageName}@${version}`;
   return [
-    "install",
+    "add",
     packageSpec,
-    "--no-audit",
-    "--no-fund",
     "--registry",
     REGISTRY,
   ];
@@ -561,13 +559,13 @@ async function defaultRunInstall({ cwd, packageName, version, expectLatest, time
   env.npm_config_globalconfig = globalconfig;
   env.npm_config_registry = REGISTRY;
   const args = buildInstallArgs({ packageName, version, expectLatest });
-  const result = await execFileBuffer("npm", args, {
+  const result = await execFileBuffer("pnpm", args, {
     cwd,
     env,
     timeout: timeoutMs,
     maxBuffer: 32 * 1024 * 1024,
   });
-  return { ...result, command: `npm ${args.join(" ")}` };
+  return { ...result, command: `pnpm ${args.join(" ")}` };
 }
 
 function normalizeLog(value) {
@@ -852,7 +850,7 @@ export async function verifyPublication(options, dependencies = {}) {
       });
     } catch (error) {
       installResult = {
-        command: "npm install (runner failed before reporting)",
+        command: "pnpm add (runner failed before reporting)",
         exitCode: null,
         signal: null,
         stdout: Buffer.from(""),
@@ -876,7 +874,7 @@ export async function verifyPublication(options, dependencies = {}) {
             : "";
       failure(
         "INSTALL_FAILED",
-        `npm install exited with ${installResult.exitCode}${detail}; see ${logs.stderr}`,
+        `pnpm add exited with ${installResult.exitCode}${detail}; see ${logs.stderr}`,
       );
     }
 

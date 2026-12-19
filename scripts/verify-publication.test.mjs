@@ -180,14 +180,14 @@ function makeClock(start = Date.UTC(2025, 0, 1, 0, 0, 0)) {
   };
 }
 
-function makeInstaller(workspace, { exitCode = 0, stdout = "npm install ok\n", stderr = "", mutate } = {}) {
+function makeInstaller(workspace, { exitCode = 0, stdout = "pnpm add ok\n", stderr = "", mutate } = {}) {
   const calls = [];
   async function runInstall({ cwd, packageName, version, expectLatest }) {
     const packageSpec = expectLatest ? packageName : `${packageName}@${version}`;
     calls.push({ cwd, packageName, version, expectLatest, packageSpec });
     if (exitCode !== 0) {
       return {
-        command: `npm install ${packageSpec}`,
+        command: `pnpm add ${packageSpec}`,
         exitCode,
         signal: null,
         stdout,
@@ -198,7 +198,7 @@ function makeInstaller(workspace, { exitCode = 0, stdout = "npm install ok\n", s
     await copyDirectory(workspace.templateDir, destination);
     if (mutate) await mutate(destination);
     return {
-      command: `npm install ${packageSpec} --no-audit --no-fund`,
+      command: `pnpm add ${packageSpec}`,
       exitCode: 0,
       signal: null,
       stdout,
@@ -576,11 +576,11 @@ export function createDataClient() { return {}; }
 test("latest mode asks the real installer for the bare package name", () => {
   const latest = buildInstallArgs({ packageName: PACKAGE_NAME, version: VERSION, expectLatest: true });
   const exact = buildInstallArgs({ packageName: PACKAGE_NAME, version: VERSION, expectLatest: false });
-  assert.equal(latest[0], "install");
+  assert.equal(latest[0], "add");
   assert.equal(latest[1], PACKAGE_NAME);
   assert.equal(exact[1], `${PACKAGE_NAME}@${VERSION}`);
-  assert.ok(latest.includes("--no-audit"));
-  assert.ok(latest.includes("--no-fund"));
+  assert.ok(!latest.includes("--no-audit"));
+  assert.ok(!latest.includes("--no-fund"));
   assert.ok(!latest.includes("--ignore-scripts"));
 });
 
@@ -608,8 +608,8 @@ test("non-zero install exit cannot PASS and preserves output and cleanup", async
   const fetchImpl = makeFetch(workspace, [{ status: 200, body: makePackument(workspace) }]);
   const installer = makeInstaller(workspace, {
     exitCode: 7,
-    stdout: "npm stdout line\n",
-    stderr: "npm stderr line\n",
+    stdout: "pnpm stdout line\n",
+    stderr: "pnpm stderr line\n",
   });
 
   const receipt = await verifyPublication(
@@ -621,8 +621,8 @@ test("non-zero install exit cannot PASS and preserves output and cleanup", async
   assert.equal(receipt.phase, "install");
   assert.equal(receipt.error.code, "INSTALL_FAILED");
   assert.equal(receipt.install.exitCode, 7);
-  assert.equal(await fs.readFile(receipt.install.stdoutPath, "utf8"), "npm stdout line\n");
-  assert.equal(await fs.readFile(receipt.install.stderrPath, "utf8"), "npm stderr line\n");
+  assert.equal(await fs.readFile(receipt.install.stdoutPath, "utf8"), "pnpm stdout line\n");
+  assert.equal(await fs.readFile(receipt.install.stderrPath, "utf8"), "pnpm stderr line\n");
   assert.equal(await exists(installer.calls[0].cwd), false);
 });
 
