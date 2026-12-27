@@ -50,12 +50,48 @@ export function isDataApiError(value: unknown): value is DataApiError {
   );
 }
 
+function isValidBaseUrl(value: unknown): boolean {
+  if (typeof value !== "string" || !value || /[\s\x00-\x1f\x7f]/.test(value)) return false;
+  try {
+    const { protocol, username, password } = new URL(value);
+    return (protocol === "https:" || protocol === "http:") && !username && !password;
+  } catch {
+    return false;
+  }
+}
+
+const INVALID_BASE_URL_MESSAGE =
+  "createDataClient: `baseUrl` must be an HTTP(S) URL without credentials, whitespace or control characters.";
+
+function assertValidBaseUrl(value: unknown): void {
+  if (!isValidBaseUrl(value)) throw new TypeError(INVALID_BASE_URL_MESSAGE);
+}
+
 /** Creates a typed Data API client that authenticates every request with `apiKey`. */
 export function createDataClient({ apiKey, baseUrl = DEFAULT_BASE_URL, fetch }: DataClientOptions): DataClient {
-  if (typeof apiKey !== "string" || apiKey.trim() === "") {
+  if (typeof apiKey !== "string" || apiKey.trim() === "" || /[\x00-\x1f\x7f]/.test(apiKey)) {
     throw new TypeError(
-      "createDataClient: `apiKey` must be a non-empty string. If you read it from an environment variable such as BLOCKVECTRA_API_KEY, check that the variable is set and not empty.",
+      "createDataClient: `apiKey` must be a non-empty string without ASCII control characters. Check BLOCKVECTRA_API_KEY if set.",
     );
   }
-  return createClient<paths>({ baseUrl, fetch, headers: { "x-api-key": apiKey } });
+  assertValidBaseUrl(baseUrl);
+  const client = createClient<paths>({ baseUrl, fetch, headers: { "x-api-key": apiKey }, redirect: "error" });
+  // openapi-fetch lets per-request options override redirect and baseUrl.
+  client.use({
+    onRequest({ request }) {
+      if (request.redirect === "follow") throw new TypeError("createDataClient: automatic redirects are disabled.");
+      assertValidBaseUrl(request.url);
+    },
+  });
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (typeof value !== "function" || prop === "use" || prop === "eject") return value;
+      return (...args: unknown[]) => {
+        const init = prop === "request" ? args[2] : args[1];
+        if (isPlainObject(init) && init.baseUrl !== undefined) assertValidBaseUrl(init.baseUrl);
+        return value.apply(target, args);
+      };
+    },
+  });
 }
