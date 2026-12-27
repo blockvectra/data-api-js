@@ -46,8 +46,17 @@ describe("createDataClient", () => {
     expect(data?.meta.finalized_block).toBe(1000);
     expect(calls).toHaveLength(1);
     expect(calls[0].method).toBe("GET");
+    expect(calls[0].redirect).toBe("error");
     expect(calls[0].url).toBe(`${DEFAULT_BASE_URL}/${CHAIN}/status/freshness`);
     expect(calls[0].headers.get("x-api-key")).toBe(API_KEY);
+  });
+
+  it("rejects a per-request attempt to follow redirects before sending the key", async () => {
+    const { fetch } = mockFetch(() => json(200, {}));
+    const client = createDataClient({ apiKey: API_KEY, fetch });
+
+    await expect(client.GET("/chains", { redirect: "follow" })).rejects.toThrow(TypeError);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("honours a baseUrl override and serialises path and query parameters", async () => {
@@ -60,6 +69,26 @@ describe("createDataClient", () => {
 
     expect(calls[0].url).toBe(`http://127.0.0.1:8080/v1/data/${CHAIN}/transactions/${TX_HASH}?include_logs=true`);
     expect(calls[0].headers.get("x-api-key")).toBe(API_KEY);
+  });
+
+  it.each([
+    ["non-string", null],
+    ["empty", ""],
+    ["file", "file:///data"],
+    ["javascript", "javascript:void(0)"],
+    ["username", "https://test-user@example.org"],
+    ["password", "https://:test-pass@example.org"],
+    ["userinfo", "https://test-user:test-pass@example.org"],
+    ["whitespace", "https://example.org/a b"],
+    ["control character", "https://example.org/\x00"],
+    ["newline", "https://example.org/\n"],
+    ["DEL", "https://example.org/\x7f"],
+    ["malformed", "https://test-user:test-pass@["],
+  ])("rejects an invalid baseUrl (%s) without exposing credentials", (_label, baseUrl) => {
+    const create = () => createDataClient({ apiKey: API_KEY, baseUrl: baseUrl as string });
+    expect(create).toThrow(TypeError);
+    expect(create).toThrow(/baseUrl/);
+    expect(create).not.toThrow(/test-user|test-pass/);
   });
 
   it("surfaces a JSON error body as the typed `error`", async () => {
@@ -100,6 +129,11 @@ describe("createDataClient", () => {
     ["empty string", ""],
     ["spaces", "   "],
     ["tabs and newlines", " \t\r\n "],
+    ["carriage return", API_KEY + "\r"],
+    ["line feed", API_KEY + "\n"],
+    ["NUL", API_KEY + "\x00"],
+    ["unit separator", API_KEY + "\x1f"],
+    ["DEL", API_KEY + "\x7f"],
     ["number", 12345],
     ["object", { key: "rgw_object_secret" }],
   ])("rejects an invalid apiKey (%s) synchronously and never calls fetch", (_label, apiKey) => {
@@ -114,6 +148,7 @@ describe("createDataClient", () => {
 
     expect(thrown).toBeInstanceOf(TypeError);
     expect((thrown as TypeError).message).toMatch(/apiKey/);
+    expect((thrown as TypeError).message).not.toContain(API_KEY);
     expect((thrown as TypeError).message).not.toContain("rgw_object_secret");
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -203,5 +238,31 @@ describe("isDataApiError", () => {
 describe("DEFAULT_BASE_URL", () => {
   it("is the public production Data API URL", () => {
     expect(DEFAULT_BASE_URL).toBe("https://api.blockvectra.com/v1/data");
+  });
+
+  it("rejects per-request baseUrl overrides with credentials, whitespace, or malformed syntax before fetch", () => {
+    const calls: Request[] = [];
+    const client = createDataClient({
+      apiKey: API_KEY,
+      fetch: async (req) => {
+        calls.push(req);
+        return Response.json({});
+      },
+    });
+    for (const bad of [
+      "https://test-user:test-pass@api.example.invalid/v1/data",
+      "https://test-user:test-pass@[",
+      "https://api.example.invalid/v1/data ",
+    ]) {
+      let caught: unknown;
+      try {
+        client.GET("/chains", { baseUrl: bad });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(TypeError);
+      expect(String(caught)).not.toMatch(/test-user|test-pass/);
+      expect(calls).toHaveLength(0);
+    }
   });
 });
