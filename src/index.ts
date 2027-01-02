@@ -2,6 +2,23 @@ import createClient, { type Client, type ClientOptions } from "openapi-fetch";
 import type { components, paths } from "./schema.js";
 
 export type { components, operations, paths } from "./schema.js";
+export {
+  createHyperCoreClient,
+  DEFAULT_HYPERCORE_BASE_URL,
+  DEFAULT_HYPERCORE_MAX_RESPONSE_BYTES,
+  HyperCoreError,
+  MAX_HYPERCORE_BULK_WINDOW_MS,
+  parseHyperCoreHeaders,
+  type HyperCoreBulkJob,
+  type HyperCoreClient,
+  type HyperCoreClientOptions,
+  type HyperCoreCreateBulkJobParams,
+  type HyperCoreIterReplayParams,
+  type HyperCoreReplayPage,
+  type HyperCoreReplayParams,
+  type HyperCoreResponseHeaders,
+  type HyperCoreStream,
+} from "./hypercore.js";
 
 /**
  * Public Data API base URL — the same value the BlockVectra docs use
