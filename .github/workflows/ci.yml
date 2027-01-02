@@ -52,7 +52,7 @@ jobs:
 
       - name: Verify package tarball contents
         run: |
-          npm pack --dry-run --json --ignore-scripts | node -e '
+          npm pack --dry-run --json --ignore-scripts --silent | node -e '
             const fs = require("node:fs");
             const data = JSON.parse(fs.readFileSync(0, "utf8"));
             const paths = new Set((data[0]?.files ?? []).map((f) => f.path));
